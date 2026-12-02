@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Application rules
+- Keep photo processing and PDF generation in browser-invoked helpers; this ensures uploaded images never leave the device.
+- Use react-easy-crop for fixed-aspect editing and jsPDF with millimeter units for export; established libraries handle touch gestures and physical print dimensions.
+- Keep print layout constants and crop/export helpers in a browser-safe module with no module-level DOM access; this preserves SSR compatibility and makes physical layout rules testable.
