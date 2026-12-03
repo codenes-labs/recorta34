@@ -1,0 +1,10 @@
+// Configuração base do Worker. O build (nitro preset cloudflare-module) mescla este arquivo
+// com main/assets em .output/server/wrangler.json e grava .wrangler/deploy/config.json,
+// que o `wrangler deploy` / `wrangler dev` usam automaticamente.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "recorta34",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true }
+}
