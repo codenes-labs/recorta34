@@ -16,6 +16,13 @@ Toda prévia da folha mostra a marca d'água "recorta34"; no passo "Baixar" (SPE
 
 Resumo curto: chips com papel, total de fotos por tamanho e linhas de corte, uma frase ("a marca d'água aparece só na prévia ao lado; o PDF sai sem ela") e o botão de baixar.
 
+## Baixar no celular (compartilhar)
+
+- Se o aparelho é de toque (`pointer: coarse`: celular ou tablet) e aceita compartilhar arquivos (`navigator.canShare` com PDF), o botão do passo 4 só prepara o PDF e aparece "Compartilhar ou salvar PDF", que abre a folha nativa (WhatsApp, Arquivos, Drive…); há também o link "Salvar PDF no aparelho". O compartilhamento fica num segundo toque porque o navegador exige um toque direto, e gerar o PDF leva tempo.
+- Em telas de computador (mouse), mesmo que o navegador aceite compartilhar, nada muda: o PDF é baixado direto e o botão de compartilhar não aparece.
+- Nada é enviado por nós: o arquivo só vai ao app que a pessoa escolher. Um PWA não foi adotado: não resolve o salvamento e o compartilhamento já funciona na página.
+- Lógica em `src/lib/share-pdf.ts` (testada com `navigator` simulado).
+
 ## Aceite
 
 - A prévia do passo 4 mostra a marca d'água; clicar amplia e clicar de novo volta, sem perder nada.

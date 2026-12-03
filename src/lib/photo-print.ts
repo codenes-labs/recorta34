@@ -100,12 +100,13 @@ async function rotatePhotoQuarter(source: string): Promise<string> {
   return canvas.toDataURL("image/png");
 }
 
-export async function downloadPhotoPdf(
+/** Monta o PDF em milímetros e devolve o arquivo (nada é baixado nem enviado). */
+export async function buildPhotoPdf(
   photos: Partial<Record<PhotoSizeId, string>>,
   placements: Placement[],
   paper: Paper,
   options: { cutLines?: boolean } = {},
-) {
+): Promise<Blob> {
   const { jsPDF } = await import("jspdf");
   const pdf = new jsPDF({
     orientation: "portrait",
@@ -138,11 +139,11 @@ export async function downloadPhotoPdf(
     pdf.setLineWidth(0.1);
     for (const rect of cutLineRects(placements)) pdf.rect(rect.x, rect.y, rect.width, rect.height);
   }
-  saveBlob(pdf.output("blob"), "fotos-recorta34.pdf");
+  return pdf.output("blob");
 }
 
 /** Baixa o arquivo com link no corpo da página; se o navegador bloquear, abre numa aba. */
-function saveBlob(blob: Blob, filename: string) {
+export function saveBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

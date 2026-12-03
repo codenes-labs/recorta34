@@ -8,6 +8,7 @@ import {
   FileImage,
   FileText,
   Heart,
+  Share2,
   ImagePlus,
   Info,
   LoaderCircle,
@@ -34,7 +35,8 @@ import { Slider } from "@/components/ui/slider";
 import { NO_ADJUSTMENTS, cssFilter, flipAxis, type Adjustments } from "@/lib/photo-adjust";
 import {
   cropPhoto,
-  downloadPhotoPdf,
+  buildPhotoPdf,
+  saveBlob,
   loadImage,
   mirrorImage,
   type CropPixels,
@@ -42,6 +44,7 @@ import {
 import { analyzeFace, measureFaceMm } from "@/lib/face-analyzer";
 import { centeredCrop, rotatedSize } from "@/lib/photo-crop";
 import { evaluateQuality } from "@/lib/photo-quality";
+import { PDF_FILENAME, canSharePdf, sharePdf } from "@/lib/share-pdf";
 import { STEPS, canEnter, nextStep, prevStep } from "@/lib/steps";
 import {
   DEFAULT_COUNT,
@@ -115,6 +118,14 @@ function PhotoEditor() {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
+  const [pdf, setPdf] = useState<Blob | null>(null);
+  const [canShare, setCanShare] = useState(false);
+  // Só em aparelhos de toque (celular/tablet); no computador o Chrome também aceita
+  // compartilhar, mas ali o download direto é o esperado.
+  useEffect(
+    () => setCanShare(window.matchMedia("(pointer: coarse)").matches && canSharePdf(navigator)),
+    [],
+  );
   const [donateOpen, setDonateOpen] = useState(false);
   const donateEnabled = isDonateEnabled(DONATE);
 
@@ -303,6 +314,7 @@ function PhotoEditor() {
     setBusy(true);
     setError("");
     setDownloaded(false);
+    setPdf(null);
     try {
       const photos: Partial<Record<PhotoSizeId, string>> = {};
       for (const size of selectedSizes) {
@@ -310,12 +322,24 @@ function PhotoEditor() {
         if (!pixels) throw new Error("Sem recorte");
         photos[size.id] = await cropPhoto(view, pixels, rotation, size, adjust);
       }
-      await downloadPhotoPdf(photos, placements, paper, { cutLines });
+      const blob = await buildPhotoPdf(photos, placements, paper, { cutLines });
+      setPdf(blob);
+      // No celular o toque de "Compartilhar" (abaixo) é o caminho confiável; no computador baixa direto.
+      if (!canShare) saveBlob(blob, PDF_FILENAME);
       setDownloaded(true);
     } catch {
       setError("Não foi possível gerar o PDF. Tente novamente.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function share() {
+    if (!pdf) return;
+    try {
+      await sharePdf(pdf, PDF_FILENAME, navigator);
+    } catch {
+      setError('Não foi possível compartilhar. Use "Salvar PDF" abaixo.');
     }
   }
 
@@ -674,9 +698,26 @@ function PhotoEditor() {
                     <Info size={13} className="shrink-0 mt-0.5" />
                     Ao imprimir, escolha escala 100% / tamanho real.
                   </p>
+                  {downloaded && canShare && pdf && (
+                    <div className="mt-3 grid gap-2">
+                      <Button variant="download" size="lg" onClick={() => void share()}>
+                        <Share2 />
+                        Compartilhar ou salvar PDF
+                      </Button>
+                      <button
+                        type="button"
+                        className="text-xs text-muted-foreground underline"
+                        onClick={() => saveBlob(pdf, PDF_FILENAME)}
+                      >
+                        Salvar PDF no aparelho
+                      </button>
+                    </div>
+                  )}
                   {downloaded && (
                     <p className="success-message" role="status">
-                      PDF pronto! Seu download foi iniciado.
+                      {canShare
+                        ? "PDF pronto! Toque em compartilhar para enviar ao WhatsApp ou salvar."
+                        : "PDF pronto! Seu download foi iniciado."}
                     </p>
                   )}
                   {downloaded && donateEnabled && (

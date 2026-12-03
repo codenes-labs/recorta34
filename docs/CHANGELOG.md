@@ -6,6 +6,7 @@ Marcos do produto Recorta34.
 
 ### Adicionado
 
+- Celular: botão "Compartilhar ou salvar PDF" (folha de compartilhar do aparelho) quando o download direto não é confiável (SPEC-12).
 - Apoio por Pix (QR e copia e cola gerados no navegador) e crédito "Feito com ♥ por Codenes" (link para codenes.com.br, em verde) no rodapé; o apoio fica oculto até configurar a chave em `src/lib/donate.ts` (SPEC-09).
 - Seleção de vários tamanhos na mesma folha A4, quantidade por tamanho e um recorte por tamanho (SPEC-04).
 - Papel 10 × 15 cm com 8 fotos 3x4 e linhas de corte opcionais (SPEC-05).
