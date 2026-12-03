@@ -6,6 +6,10 @@ on:
     branches: [master]
   workflow_dispatch:
 
+# Menor privilégio: o GITHUB_TOKEN só lê o repositório.
+permissions:
+  contents: read
+
 concurrency:
   group: deploy-master
   cancel-in-progress: false

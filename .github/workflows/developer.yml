@@ -8,6 +8,10 @@ on:
   pull_request:
     branches: [master]
 
+# Menor privilégio: o GITHUB_TOKEN só lê o repositório.
+permissions:
+  contents: read
+
 concurrency:
   group: developer-${{ github.ref }}
   cancel-in-progress: true
