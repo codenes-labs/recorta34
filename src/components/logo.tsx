@@ -1,4 +1,4 @@
-export function LogoMark({ size = 33 }: { size?: number }) {
+function LogoMark({ size = 33 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" className="shrink-0">
       <rect width="64" height="64" rx="14" className="fill-primary" />

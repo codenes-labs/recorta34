@@ -81,3 +81,14 @@ export function evaluateQuality(analysis: FaceAnalysis | null): QualityWarning[]
 export function headHeightMm(box: Box, photoHeightMm: number) {
   return box.height * LIMITS.headToFaceBox * photoHeightMm;
 }
+
+/** Compara a cabeça estimada com o ideal (21 mm em 40 mm de altura, 52,5%). */
+export function headSizeHint(
+  headMm: number,
+  photoHeightMm: number,
+): "ok" | "too-large" | "too-small" {
+  const ratio = headMm / ((21 / 40) * photoHeightMm);
+  if (ratio > 1.25) return "too-large";
+  if (ratio < 0.75) return "too-small";
+  return "ok";
+}

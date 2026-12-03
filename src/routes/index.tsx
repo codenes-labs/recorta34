@@ -7,6 +7,7 @@ import {
   Download,
   FileImage,
   FileText,
+  Heart,
   ImagePlus,
   Info,
   LoaderCircle,
@@ -18,11 +19,12 @@ import {
   ZoomIn,
 } from "lucide-react";
 import { Logo } from "@/components/logo";
+import { DonateDialog } from "@/components/DonateDialog";
+import { DONATE, isDonateEnabled } from "@/lib/donate";
 import { PaperPicker } from "@/components/editor/PaperPicker";
 import { AdjustControls } from "@/components/editor/AdjustControls";
-import { ConfirmChecklist, type Confirmations } from "@/components/editor/ConfirmChecklist";
-import { MeasureOverlay } from "@/components/editor/MeasureOverlay";
-import { QualityDialog } from "@/components/editor/QualityDialog";
+import { CropGuides, MeasureCaption } from "@/components/editor/CropGuides";
+import { QualityPanel, type Analysis } from "@/components/editor/QualityPanel";
 import { QuantityPicker } from "@/components/editor/QuantityPicker";
 import { SheetPreview } from "@/components/editor/SheetPreview";
 import { SizePicker } from "@/components/editor/SizePicker";
@@ -39,7 +41,8 @@ import {
 } from "@/lib/photo-print";
 import { analyzeFace, measureFaceMm } from "@/lib/face-analyzer";
 import { centeredCrop, rotatedSize } from "@/lib/photo-crop";
-import { evaluateQuality, type QualityWarning } from "@/lib/photo-quality";
+import { evaluateQuality } from "@/lib/photo-quality";
+import { STEPS, canEnter, nextStep, prevStep } from "@/lib/steps";
 import {
   DEFAULT_COUNT,
   FILL_SHEET,
@@ -89,11 +92,12 @@ function PhotoEditor() {
   const paper = PAPERS[paperId];
   const [image, setImage] = useState<string | null>(null);
   const [naturalSize, setNaturalSize] = useState<{ width: number; height: number } | null>(null);
-  const [warnings, setWarnings] = useState<QualityWarning[]>([]);
-  const [confirmed, setConfirmed] = useState<Confirmations>({ noShadow: false, evenLight: false });
+  const [step, setStep] = useState(0);
+  const [analysis, setAnalysis] = useState<Analysis>({ status: "loading", warnings: [] });
   const [measured, setMeasured] = useState<{ faceWidthMm: number; headHeightMm: number } | null>(
     null,
   );
+  const [frame, setFrame] = useState<{ width: number; height: number } | null>(null);
   const [view, setView] = useState<string | null>(null);
   const [adjust, setAdjust] = useState<Adjustments>(NO_ADJUSTMENTS);
   const [rotation, setRotation] = useState(0);
@@ -111,6 +115,9 @@ function PhotoEditor() {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
+  const [donateOpen, setDonateOpen] = useState(false);
+  const donateEnabled = isDonateEnabled(DONATE);
+  const donateCardVisible = downloaded && donateEnabled;
 
   const selectedSizes: PhotoSize[] = PHOTO_SIZES.filter((s) => selected.includes(s.id));
   const selection: SizeSelection = selectedSizes.map((s) => ({
@@ -269,17 +276,21 @@ function PhotoEditor() {
       setCrops({});
       setRotation(0);
       setAdjust(NO_ADJUSTMENTS);
-      setConfirmed({ noShadow: false, evenLight: false });
       setMeasured(null);
-      setWarnings([]);
+      setStep(0);
+      setAnalysis({ status: "loading", warnings: [] });
       setNaturalSize({ width: loaded.naturalWidth, height: loaded.naturalHeight });
       setImage(source);
-      // Análise local; se o detector não carregar, segue sem avisos.
+      // Análise local; se o detector não carregar, o fluxo segue sem avisos.
       analyzeFace(source)
-        .then((analysis) => {
-          if (sequence === uploadSequence.current) setWarnings(evaluateQuality(analysis));
+        .then((result) => {
+          if (sequence === uploadSequence.current)
+            setAnalysis({ status: "done", warnings: evaluateQuality(result) });
         })
-        .catch(() => undefined);
+        .catch(() => {
+          if (sequence === uploadSequence.current)
+            setAnalysis({ status: "unavailable", warnings: [] });
+        });
     } catch (reason) {
       if (sequence === uploadSequence.current)
         setError(reason instanceof Error ? reason.message : "Não foi possível abrir essa imagem.");
@@ -309,6 +320,92 @@ function PhotoEditor() {
     }
   }
 
+  /** Recomeça com outra foto; mantém papel, tamanhos e quantidades escolhidos. */
+  function startOver() {
+    uploadSequence.current++;
+    setImage(null);
+    setView(null);
+    setNaturalSize(null);
+    setCrops({});
+    setPreviews({});
+    setRotation(0);
+    setAdjust(NO_ADJUSTMENTS);
+    setMeasured(null);
+    setAnalysis({ status: "loading", warnings: [] });
+    setError("");
+    setLoading(false);
+    setDownloaded(false);
+    setStep(0);
+  }
+
+  function go(target: number) {
+    if (!canEnter(target, Boolean(image))) return;
+    setDownloaded(false);
+    setStep(target);
+  }
+
+  const titles = [
+    image ? "Sua foto" : "Sua foto começa aqui",
+    "Escolha a folha",
+    "Ajustar recorte",
+    "Revisar e baixar",
+  ];
+  const lastStep = STEPS.length - 1;
+  const showDownload = Boolean(STEPS[step]?.canDownload);
+
+  const uploadZone = (
+    <>
+      <div
+        className={`upload-zone ${dragging ? "dragging" : ""}`}
+        role="button"
+        tabIndex={0}
+        aria-label="Selecionar ou arrastar foto"
+        onClick={() => inputRef.current?.click()}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            inputRef.current?.click();
+          }
+        }}
+        onDragOver={(event) => {
+          event.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(event) => {
+          event.preventDefault();
+          setDragging(false);
+          void upload(event.dataTransfer.files[0]);
+        }}
+      >
+        <div className="upload-icon">
+          {loading ? (
+            <LoaderCircle size={28} className="animate-spin" />
+          ) : (
+            <ImagePlus size={29} strokeWidth={1.5} />
+          )}
+        </div>
+        <strong>{loading ? "Abrindo sua foto…" : "Arraste sua foto até aqui"}</strong>
+        <p>ou selecione uma imagem do seu dispositivo</p>
+        <Button
+          onClick={(event) => {
+            event.stopPropagation();
+            inputRef.current?.click();
+          }}
+          disabled={loading}
+        >
+          <Upload />
+          Selecionar foto
+          <ChevronRight size={14} />
+        </Button>
+        <span className="file-types">JPG, PNG ou WEBP</span>
+      </div>
+      <div className="upload-note">
+        <LockKeyhole size={12} /> Sua foto fica apenas no seu dispositivo.
+      </div>
+    </>
+  );
+
   return (
     <main className="app-shell">
       <header className="header">
@@ -317,29 +414,33 @@ function PhotoEditor() {
           <ShieldCheck size={14} /> 100% no seu navegador
         </span>
       </header>
-      <div className="intro">
+      <div className={step > 0 && image ? "intro compact" : "intro"}>
         <h1>Foto 3×4, pronta para imprimir.</h1>
         <p>Um recorte perfeito. Uma folha pronta. Sem complicação.</p>
       </div>
       <section className="workspace" aria-label="Preparar fotos 3x4">
-        <div className="steps">
-          {["Enviar foto", "Ajustar recorte", "Quantidade", "Baixar PDF"].map((label, i) => (
-            <div key={label} className="contents">
+        <nav className="steps" aria-label="Passos">
+          {STEPS.map((item, i) => (
+            <div key={item.id} className="contents">
               {i > 0 && <span className="step-line" />}
-              <div className={`step ${i === 0 || image ? "active" : ""}`}>
-                <span className="step-number">
-                  {image && i === 0 ? <Check size={12} /> : i + 1}
-                </span>
-                <span>{label}</span>
-              </div>
+              <button
+                type="button"
+                className={`step ${i <= step ? "active" : ""}`}
+                aria-current={i === step ? "step" : undefined}
+                disabled={!canEnter(i, Boolean(image))}
+                onClick={() => go(i)}
+              >
+                <span className="step-number">{i < step ? <Check size={12} /> : i + 1}</span>
+                <span>{item.label}</span>
+              </button>
             </div>
           ))}
-        </div>
+        </nav>
         <div className="workspace-body">
           <div className="editor-panel">
             <div className="section-title">
-              <h2>{image ? "Ajustar recorte" : "Sua foto começa aqui"}</h2>
-              {image ? (
+              <h2>{titles[step]}</h2>
+              {image && step === 0 && (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -349,8 +450,6 @@ function PhotoEditor() {
                   <ImagePlus />
                   Trocar imagem
                 </Button>
-              ) : (
-                <span className="format-label">Formato {activeSize.label}</span>
               )}
             </div>
             <input
@@ -364,7 +463,80 @@ function PhotoEditor() {
                 event.target.value = "";
               }}
             />
-            {image ? (
+
+            {step === 0 &&
+              (image ? (
+                <>
+                  <div className="crop-container">
+                    <img
+                      src={image}
+                      alt="Sua foto enviada"
+                      className="absolute inset-0 h-full w-full object-contain"
+                    />
+                  </div>
+                  <QualityPanel analysis={analysis} />
+                </>
+              ) : (
+                uploadZone
+              ))}
+
+            {step === 1 && (
+              <div className="settings" style={{ borderTop: 0, marginTop: 0, paddingTop: 0 }}>
+                <div className="settings-title">
+                  <label>Papel</label>
+                </div>
+                <PaperPicker value={paperId} onChange={changePaper} />
+                <div className="settings-title settings-gap">
+                  <label id="size-label">Tamanhos da foto</label>
+                </div>
+                <SizePicker
+                  selected={selected}
+                  onToggle={toggleSize}
+                  {...(paperId === "foto10x15" ? { only: "3x4" as const } : {})}
+                />
+                <div className="settings-title settings-gap">
+                  <label id="quantity-label">Quantidade de fotos</label>
+                  <span>na folha {paper.label}</span>
+                </div>
+                {selectedSizes.map((option) => (
+                  <QuantityPicker
+                    key={option.id}
+                    size={option}
+                    count={counts[option.id]}
+                    capacity={remainingCapacity(paper, selection, option.id)}
+                    showTitle={selectedSizes.length > 1}
+                    onChange={(value) => changeCount(option.id, value)}
+                  />
+                ))}
+                <label className="mt-4 flex cursor-pointer items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={cutLines}
+                    onCheckedChange={(value) => {
+                      setCutLines(value === true);
+                      setDownloaded(false);
+                    }}
+                    aria-label="Linhas de corte"
+                  />
+                  Linhas de corte ao redor de cada foto
+                </label>
+                <div className="specs">
+                  <span>
+                    <Ruler size={13} />
+                    {selectedSizes.map((option) => option.label).join(" + ")} por foto
+                  </span>
+                  <span>
+                    <FileText size={13} />
+                    Papel {paper.label}
+                  </span>
+                  <span>
+                    <Check size={13} />
+                    Alta qualidade
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {step === 2 && image && (
               <>
                 {selectedSizes.length > 1 && (
                   <div
@@ -385,6 +557,9 @@ function PhotoEditor() {
                     ))}
                   </div>
                 )}
+                <p className="mb-2 text-xs text-muted-foreground">
+                  Arraste a foto para posicionar e use o zoom para aproximar.
+                </p>
                 <div className="crop-container">
                   <Cropper
                     key={activeSize.id}
@@ -402,12 +577,15 @@ function PhotoEditor() {
                     onCropComplete={(_, croppedPixels) =>
                       updateCrop(activeSize.id, { pixels: croppedPixels })
                     }
+                    onCropSizeChange={setFrame}
                     onInteractionStart={() => setDownloaded(false)}
                     showGrid
                   />
+                  <CropGuides size={activeSize} frame={frame} />
                 </div>
                 <div className="editor-controls">
                   <ZoomIn size={17} />
+                  <span className="w-16 shrink-0 text-xs text-muted-foreground">Zoom</span>
                   <Slider
                     aria-label="Zoom da foto"
                     min={1}
@@ -455,182 +633,147 @@ function PhotoEditor() {
                     setDownloaded(false);
                   }}
                 />
-                {previews[activeSize.id] && (
-                  <MeasureOverlay
-                    src={previews[activeSize.id]!}
-                    size={activeSize}
-                    measured={measured}
-                  />
-                )}
-              </>
-            ) : (
-              <>
-                <div
-                  className={`upload-zone ${dragging ? "dragging" : ""}`}
-                  role="button"
-                  tabIndex={0}
-                  aria-label="Selecionar ou arrastar foto"
-                  onClick={() => inputRef.current?.click()}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") {
-                      event.preventDefault();
-                      inputRef.current?.click();
-                    }
-                  }}
-                  onDragOver={(event) => {
-                    event.preventDefault();
-                    setDragging(true);
-                  }}
-                  onDragLeave={() => setDragging(false)}
-                  onDrop={(event) => {
-                    event.preventDefault();
-                    setDragging(false);
-                    void upload(event.dataTransfer.files[0]);
-                  }}
-                >
-                  <div className="upload-icon">
-                    {loading ? (
-                      <LoaderCircle size={28} className="animate-spin" />
-                    ) : (
-                      <ImagePlus size={29} strokeWidth={1.5} />
-                    )}
-                  </div>
-                  <strong>{loading ? "Abrindo sua foto…" : "Arraste sua foto até aqui"}</strong>
-                  <p>ou selecione uma imagem do seu dispositivo</p>
-                  <Button
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      inputRef.current?.click();
-                    }}
-                    disabled={loading}
-                  >
-                    <Upload />
-                    Selecionar foto
-                    <ChevronRight size={14} />
-                  </Button>
-                  <span className="file-types">JPG, PNG ou WEBP</span>
-                </div>
-                <div className="upload-note">
-                  <LockKeyhole size={12} /> Sua foto fica apenas no seu dispositivo.
-                </div>
+                <MeasureCaption size={activeSize} measured={measured} />
               </>
             )}
+
+            {step === 3 && (
+              <div className="grid gap-4 text-sm">
+                <p className="text-muted-foreground">Tudo certo? Confira como o PDF vai ficar.</p>
+                <ul className="flex flex-wrap gap-2" aria-label="Resumo da folha">
+                  <li className="rounded-full bg-accent px-3 py-1 text-xs font-medium text-primary">
+                    Papel {paper.label}
+                  </li>
+                  {selectedSizes.map((option) => (
+                    <li
+                      key={option.id}
+                      className="rounded-full bg-accent px-3 py-1 text-xs font-medium text-primary"
+                    >
+                      {placements.filter((p) => p.sizeId === option.id).length} × {option.label}
+                    </li>
+                  ))}
+                  {cutLines && (
+                    <li className="rounded-full bg-accent px-3 py-1 text-xs font-medium text-primary">
+                      Linhas de corte
+                    </li>
+                  )}
+                </ul>
+                <p className="text-xs text-muted-foreground">
+                  A marca d&apos;água aparece só na prévia ao lado; o PDF sai sem ela.
+                </p>
+                <div className="download-area">
+                  <Button
+                    variant="download"
+                    size="lg"
+                    onClick={() => void download()}
+                    disabled={!image || !naturalSize || busy || loading}
+                  >
+                    {busy ? <LoaderCircle className="animate-spin" /> : <Download />}
+                    {busy ? "Preparando seu PDF…" : "Baixar PDF para impressão"}
+                  </Button>
+                  <p className="print-warning">
+                    <Info size={13} className="shrink-0 mt-0.5" />
+                    Ao imprimir, escolha escala 100% / tamanho real.
+                  </p>
+                  {downloaded && (
+                    <p className="success-message" role="status">
+                      PDF pronto! Seu download foi iniciado.
+                    </p>
+                  )}
+                  {donateCardVisible && (
+                    <div className="mt-3 grid gap-2 rounded-md bg-accent p-3 text-sm" role="note">
+                      <p>Gostou? O Recorta34 é grátis. Se te ajudou, apoie com um Pix.</p>
+                      <div className="flex gap-2">
+                        <Button size="sm" onClick={() => setDonateOpen(true)}>
+                          <Heart />
+                          Apoiar com Pix
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
             {error && (
               <p className="error-message" role="alert">
                 {error}
               </p>
             )}
-            <div className="settings">
-              <div className="settings-title">
-                <label>Papel</label>
-              </div>
-              <PaperPicker value={paperId} onChange={changePaper} />
-              <div className="settings-title settings-gap">
-                <label id="size-label">Tamanhos da foto</label>
-              </div>
-              <SizePicker
-                selected={selected}
-                onToggle={toggleSize}
-                {...(paperId === "foto10x15" ? { only: "3x4" as const } : {})}
-              />
-              <div className="settings-title settings-gap">
-                <label id="quantity-label">Quantidade de fotos</label>
-                <span>na folha {paper.label}</span>
-              </div>
-              {selectedSizes.map((option) => (
-                <QuantityPicker
-                  key={option.id}
-                  size={option}
-                  count={counts[option.id]}
-                  capacity={remainingCapacity(paper, selection, option.id)}
-                  showTitle={selectedSizes.length > 1}
-                  onChange={(value) => changeCount(option.id, value)}
-                />
-              ))}
-              <label className="mt-4 flex cursor-pointer items-center gap-2 text-sm">
-                <Checkbox
-                  checked={cutLines}
-                  onCheckedChange={(value) => {
-                    setCutLines(value === true);
-                    setDownloaded(false);
-                  }}
-                  aria-label="Linhas de corte"
-                />
-                Linhas de corte ao redor de cada foto
-              </label>
-              <div className="specs">
-                <span>
-                  <Ruler size={13} />
-                  {selectedSizes.map((option) => option.label).join(" + ")} por foto
-                </span>
-                <span>
-                  <FileText size={13} />
-                  Papel {paper.label}
-                </span>
-                <span>
-                  <Check size={13} />
-                  Alta qualidade
-                </span>
-              </div>
-            </div>
-          </div>
-          <div className="preview-panel">
-            <div className="section-title">
-              <h2 className="preview-heading">
-                <FileText size={16} />
-                Prévia da impressão
-              </h2>
-              <span className="format-label">{paper.label}</span>
-            </div>
-            <SheetPreview
-              paper={paper}
-              placements={placements}
-              previews={previews}
-              cutLines={cutLines}
-            />
-            <div className="download-area">
-              <ConfirmChecklist value={confirmed} onChange={setConfirmed} />
-              <Button
-                variant="download"
-                size="lg"
-                onClick={() => void download()}
-                disabled={
-                  !image ||
-                  !naturalSize ||
-                  busy ||
-                  loading ||
-                  !confirmed.noShadow ||
-                  !confirmed.evenLight
-                }
-              >
-                {busy ? <LoaderCircle className="animate-spin" /> : <Download />}
-                {busy ? "Preparando seu PDF…" : "Baixar PDF para impressão"}
-              </Button>
-              <p className="print-warning">
-                <Info size={13} className="shrink-0 mt-0.5" />
-                Ao imprimir, escolha escala 100% / tamanho real.
-              </p>
-              {downloaded && (
-                <p className="success-message" role="status">
-                  PDF pronto! Seu download foi iniciado.
-                </p>
+
+            <div className="mt-6 flex items-center justify-between gap-3">
+              {step > 0 ? (
+                <Button variant="ghost" onClick={() => go(prevStep(step))}>
+                  Voltar
+                </Button>
+              ) : (
+                <span />
+              )}
+              {step === lastStep && (
+                <Button variant="outline" onClick={startOver}>
+                  <ImagePlus />
+                  Nova foto
+                </Button>
+              )}
+              {step < lastStep && (
+                <Button
+                  onClick={() => go(nextStep(step, Boolean(image)))}
+                  disabled={!image || loading}
+                >
+                  Continuar
+                  <ChevronRight size={14} />
+                </Button>
               )}
             </div>
           </div>
+          {
+            <div className="preview-panel">
+              <div className="section-title">
+                <h2 className="preview-heading">
+                  <FileText size={16} />
+                  Prévia da impressão
+                </h2>
+                <span className="format-label">{paper.label}</span>
+              </div>
+              <SheetPreview
+                paper={paper}
+                placements={placements}
+                previews={previews}
+                cutLines={cutLines}
+                watermark
+                {...(showDownload ? { zoomable: true } : {})}
+              />
+            </div>
+          }
         </div>
       </section>
       <div className="bottom-note">
         <ShieldCheck size={13} />
         Sem cadastro. Sem envio de imagens. Só sua foto, do seu jeito.
       </div>
-      <QualityDialog
-        warnings={warnings}
-        onReplace={() => {
-          setWarnings([]);
-          inputRef.current?.click();
-        }}
-        onContinue={() => setWarnings([])}
-      />
+      <div className="bottom-note">
+        <span className="inline-flex items-center gap-1">
+          Feito com
+          <Heart size={13} className="fill-primary text-primary" aria-label="amor" />
+          por{" "}
+          <a
+            className="font-semibold text-primary underline-offset-2 hover:underline"
+            href={DONATE.creditUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {DONATE.creditName}
+          </a>
+        </span>
+        {donateEnabled && showDownload && !donateCardVisible && (
+          <button type="button" className="underline" onClick={() => setDonateOpen(true)}>
+            Apoiar com Pix
+          </button>
+        )}
+      </div>
+      {donateEnabled && (
+        <DonateDialog open={donateOpen} onOpenChange={setDonateOpen} config={DONATE} />
+      )}
     </main>
   );
 }

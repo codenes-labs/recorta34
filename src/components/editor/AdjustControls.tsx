@@ -14,6 +14,7 @@ export function AdjustControls({ value, onChange, onReset }: Props) {
     <div className="mt-4 grid gap-3">
       <div className="editor-controls" style={{ marginTop: 0 }}>
         <Sun size={17} />
+        <span className="w-16 shrink-0 text-xs text-muted-foreground">Brilho</span>
         <Slider
           aria-label="Brilho"
           min={-100}
@@ -26,6 +27,7 @@ export function AdjustControls({ value, onChange, onReset }: Props) {
       </div>
       <div className="editor-controls" style={{ marginTop: 0 }}>
         <Contrast size={17} />
+        <span className="w-16 shrink-0 text-xs text-muted-foreground">Contraste</span>
         <Slider
           aria-label="Contraste"
           min={-100}

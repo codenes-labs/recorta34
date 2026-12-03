@@ -73,7 +73,7 @@ describe("Um tamanho (SPEC-02)", () => {
     expect(p[4]!.y - p[0]!.y).toBe(62);
     const last = p[p.length - 1]!;
     expect(p[0]!.x).toBeCloseTo(a4.width - (last.x + last.width));
-    expect(p[0]!.y).toBeCloseTo(a4.height - (last.y + last.height));
+    expect(p[0]!.y).toBe(a4.margin);
     for (const s of PHOTO_SIZES) expectValid(layoutSheet(a4, fill(s.id)));
   });
 });
@@ -112,14 +112,15 @@ describe("Vários tamanhos (SPEC-04)", () => {
     expect(count(p, "5x7")).toBeGreaterThan(0);
     expectValid(p);
   });
-  it("centraliza a pilha de faixas na vertical", () => {
+  it("começa sempre no topo (margem superior), nunca no meio da folha", () => {
     const p = layoutSheet(a4, [
       { sizeId: "3x4", count: 6 },
       { sizeId: "5x7", count: 4 },
     ]);
     const top = Math.min(...p.map((x) => x.y));
     const bottom = Math.max(...p.map((x) => x.y + x.height));
-    expect(top - a4.margin).toBeCloseTo(a4.height - a4.margin - bottom);
+    expect(top).toBe(a4.margin);
+    expect(bottom).toBeLessThan(a4.height - a4.margin);
   });
   it("recusa seleção vazia, tamanho desconhecido e excesso de altura", () => {
     expect(() => layoutSheet(a4, [])).toThrow();
@@ -173,6 +174,11 @@ describe("Papel 10x15 e linhas de corte (SPEC-05)", () => {
   });
   it("A4 nunca gira fotos", () => {
     expect(layoutSheet(a4, fill("3x4")).some((x) => x.rotated)).toBe(false);
+  });
+  it("uma foto ou uma fileira também começam no topo", () => {
+    expect(layoutSheet(a4, [{ sizeId: "3x4", count: 6 }])[0]!.y).toBe(a4.margin);
+    expect(layoutSheet(a4, [{ sizeId: "5x7", count: 1 }])[0]!.y).toBe(a4.margin);
+    expect(layoutSheet(PAPERS.foto10x15, [{ sizeId: "3x4", count: 2 }])[0]!.y).toBe(5);
   });
   it("gera um contorno de corte por foto", () => {
     const p = layoutSheet(a4, [{ sizeId: "3x4", count: 4 }]);

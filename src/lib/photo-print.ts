@@ -87,7 +87,7 @@ export async function mirrorImage(source: string, axis: "x" | "y"): Promise<stri
   return canvas.toDataURL("image/png");
 }
 
-export async function rotatePhotoQuarter(source: string): Promise<string> {
+async function rotatePhotoQuarter(source: string): Promise<string> {
   const image = await loadImage(source);
   const canvas = document.createElement("canvas");
   canvas.width = image.naturalHeight;
@@ -138,5 +138,21 @@ export async function downloadPhotoPdf(
     pdf.setLineWidth(0.1);
     for (const rect of cutLineRects(placements)) pdf.rect(rect.x, rect.y, rect.width, rect.height);
   }
-  pdf.save("fotos-recorta34.pdf");
+  saveBlob(pdf.output("blob"), "fotos-recorta34.pdf");
+}
+
+/** Baixa o arquivo com link no corpo da página; se o navegador bloquear, abre numa aba. */
+function saveBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.rel = "noopener";
+  link.style.display = "none";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  // Navegadores que ignoram `download` (alguns visualizadores embutidos): abre o PDF.
+  if (typeof link.download === "undefined") window.open(url, "_blank");
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

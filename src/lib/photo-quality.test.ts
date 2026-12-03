@@ -3,6 +3,7 @@ import {
   LIMITS,
   evaluateQuality,
   headHeightMm,
+  headSizeHint,
   luminanceBalance,
   noseOffsetRatio,
   type FaceAnalysis,
@@ -56,5 +57,11 @@ describe("Qualidade da foto (SPEC-07)", () => {
   });
   it("estima a altura da cabeça em milímetros a partir da caixa do rosto", () => {
     expect(headHeightMm({ x: 0, y: 0, width: 0.3, height: 0.4 }, 40)).toBeCloseTo(0.4 * 1.3 * 40);
+  });
+  it("compara a cabeça com o ideal de 21 mm em 40 mm", () => {
+    expect(headSizeHint(21, 40)).toBe("ok");
+    expect(headSizeHint(52, 40)).toBe("too-large");
+    expect(headSizeHint(12, 40)).toBe("too-small");
+    expect(headSizeHint(31.5, 60)).toBe("ok");
   });
 });

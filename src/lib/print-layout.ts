@@ -133,7 +133,8 @@ function plan(paper: Paper, selection: SizeSelection, validateCounts: boolean): 
     }
   }
 
-  const offsetY = paper.margin + (available.height - stackHeight(paper, bands)) / 2;
+  // Sempre a partir do topo (margem superior); só a horizontal é centralizada.
+  const offsetY = paper.margin;
   const placements: Placement[] = [];
   let y = offsetY;
   for (const band of bands) {

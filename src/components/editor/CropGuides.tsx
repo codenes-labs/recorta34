@@ -1,55 +1,71 @@
+import { headSizeHint } from "@/lib/photo-quality";
 import type { PhotoSize } from "@/lib/print-layout";
 
-type Props = {
-  src: string;
+type Measured = { faceWidthMm: number; headHeightMm: number } | null;
+
+/** Cabeça ideal em foto de documento: cerca de 21 mm em 40 mm de altura (52,5%). */
+function headGuideMm(size: PhotoSize) {
+  return (21 / 40) * size.height;
+}
+
+const label = "text-xs font-semibold text-white [text-shadow:0_0_3px_rgba(0,0,0,0.9)]";
+
+/** Medidas sobre a moldura do recorte: largura, altura e guia da altura da cabeça. */
+export function CropGuides({
+  size,
+  frame,
+}: {
   size: PhotoSize;
-  /** Medidas detectadas no recorte (mm); ausentes quando a análise não está disponível. */
-  measured: { faceWidthMm: number; headHeightMm: number } | null;
-};
-
-const SCALE = 4; // px por mm na prévia ampliada
-
-/** Prévia do recorte com largura, altura e guia da altura da cabeça (~21 mm em 40 mm). */
-export function MeasureOverlay({ src, size, measured }: Props) {
-  const width = (size.width / 10) * 10 * SCALE * 0.5;
-  const height = (size.height / 10) * 10 * SCALE * 0.5;
-  const headMm = (21 / 40) * size.height;
-  const headTop = (size.height - headMm) / 2 / size.height;
+  frame: { width: number; height: number } | null;
+}) {
+  if (!frame) return null;
+  const head = headGuideMm(size);
+  const top = ((size.height - head) / 2 / size.height) * 100;
   return (
-    <figure className="final-preview" style={{ alignItems: "flex-start" }}>
-      <div className="relative" style={{ width, height }}>
-        <img
-          src={src}
-          alt={`Recorte final ${size.label} com medidas`}
-          className="h-full w-full rounded-sm object-cover"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 border-y border-dashed border-primary"
-          style={{ top: `${headTop * 100}%`, height: `${(headMm / size.height) * 100}%` }}
-        />
-        <span className="absolute -top-4 left-0 right-0 text-center text-[10px] text-muted-foreground">
-          {size.width} mm
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
+      style={{ width: frame.width, height: frame.height }}
+    >
+      <div
+        className="absolute inset-x-0 border-y border-dashed border-white/80"
+        style={{ top: `${top}%`, height: `${(head / size.height) * 100}%` }}
+      />
+      <span className={`${label} absolute left-1`} style={{ top: `calc(${top}% + 2px)` }}>
+        cabeça ≈ {Math.round(head)} mm
+      </span>
+      <span className={`${label} absolute inset-x-0 top-1 text-center`}>{size.width} mm</span>
+      <span
+        className={`${label} absolute right-1 top-1/2 origin-right`}
+        style={{ transform: "translateY(-50%) rotate(90deg) translateX(50%)" }}
+      >
+        {size.height} mm
+      </span>
+    </div>
+  );
+}
+
+export function MeasureCaption({ size, measured }: { size: PhotoSize; measured: Measured }) {
+  const hint = measured ? headSizeHint(measured.headHeightMm, size.height) : "ok";
+  return (
+    <p className="mt-3 grid gap-1 text-xs text-muted-foreground">
+      <span>
+        Recorte final · {size.width / 10} × {size.height / 10} cm · guia tracejada: cabeça com cerca
+        de {Math.round(headGuideMm(size))} mm
+      </span>
+      {measured && hint !== "ok" && (
+        <span className="font-medium text-destructive">
+          {hint === "too-large"
+            ? "A cabeça está maior que o ideal: diminua o zoom para mostrar mais ombros e espaço acima do cabelo."
+            : "A cabeça está menor que o ideal: aumente o zoom ou aproxime o enquadramento."}
         </span>
-        <span
-          className="absolute -right-8 top-1/2 text-[10px] text-muted-foreground"
-          style={{ transform: "translateY(-50%)" }}
-        >
-          {size.height} mm
-        </span>
-      </div>
-      <figcaption className="grid gap-1 pl-6 text-xs text-muted-foreground">
+      )}
+      {measured && (
         <span>
-          Recorte final · {size.width / 10} × {size.height / 10} cm
+          Medido na foto: rosto ≈ {Math.round(measured.faceWidthMm)} mm de largura · cabeça ≈{" "}
+          {Math.round(measured.headHeightMm)} mm
         </span>
-        <span>Guia tracejada: cabeça com cerca de {Math.round(headMm)} mm</span>
-        {measured && (
-          <span>
-            Medido: rosto ≈ {Math.round(measured.faceWidthMm)} mm de largura · cabeça ≈{" "}
-            {Math.round(measured.headHeightMm)} mm
-          </span>
-        )}
-      </figcaption>
-    </figure>
+      )}
+    </p>
   );
 }
