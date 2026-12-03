@@ -2,7 +2,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import Cropper from "react-easy-crop";
 import {
-  Camera,
   Check,
   ChevronRight,
   Download,
@@ -18,25 +17,44 @@ import {
   Upload,
   ZoomIn,
 } from "lucide-react";
+import { Logo } from "@/components/logo";
+import { PaperPicker } from "@/components/editor/PaperPicker";
+import { AdjustControls } from "@/components/editor/AdjustControls";
+import { ConfirmChecklist, type Confirmations } from "@/components/editor/ConfirmChecklist";
+import { MeasureOverlay } from "@/components/editor/MeasureOverlay";
+import { QualityDialog } from "@/components/editor/QualityDialog";
+import { QuantityPicker } from "@/components/editor/QuantityPicker";
+import { SheetPreview } from "@/components/editor/SheetPreview";
+import { SizePicker } from "@/components/editor/SizePicker";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Slider } from "@/components/ui/slider";
+import { NO_ADJUSTMENTS, cssFilter, flipAxis, type Adjustments } from "@/lib/photo-adjust";
 import {
   cropPhoto,
-  DEFAULT_COUNT,
-  DEFAULT_SIZE,
   downloadPhotoPdf,
-  FILL_SHEET,
   loadImage,
-  PHOTO_COUNTS,
-  PHOTO_SIZES,
-  photoPositions,
-  PRINT,
-  resolveCount,
-  sheetGrid,
+  mirrorImage,
   type CropPixels,
+} from "@/lib/photo-print";
+import { analyzeFace, measureFaceMm } from "@/lib/face-analyzer";
+import { centeredCrop, rotatedSize } from "@/lib/photo-crop";
+import { evaluateQuality, type QualityWarning } from "@/lib/photo-quality";
+import {
+  DEFAULT_COUNT,
+  FILL_SHEET,
+  PAPERS,
+  type PaperId,
+  PHOTO_SIZES,
+  layoutSheet,
+  remainingCapacity,
   type PhotoCount,
   type PhotoSize,
-} from "@/lib/photo-print";
+  type PhotoSizeId,
+  type SizeSelection,
+} from "@/lib/print-layout";
+
+type SizeCrop = { crop: { x: number; y: number }; zoom: number; pixels: CropPixels | null };
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -63,40 +81,167 @@ export const Route = createFileRoute("/")({
 function PhotoEditor() {
   const inputRef = useRef<HTMLInputElement>(null);
   const uploadSequence = useRef(0);
+  const [paperId, setPaperId] = useState<PaperId>("a4");
+  const [cutLines, setCutLines] = useState(false);
+  const saved = useRef<{ selected: PhotoSizeId[]; counts: Record<PhotoSizeId, PhotoCount> } | null>(
+    null,
+  );
+  const paper = PAPERS[paperId];
   const [image, setImage] = useState<string | null>(null);
-  const [crop, setCrop] = useState({ x: 0, y: 0 });
-  const [zoom, setZoom] = useState(1);
+  const [naturalSize, setNaturalSize] = useState<{ width: number; height: number } | null>(null);
+  const [warnings, setWarnings] = useState<QualityWarning[]>([]);
+  const [confirmed, setConfirmed] = useState<Confirmations>({ noShadow: false, evenLight: false });
+  const [measured, setMeasured] = useState<{ faceWidthMm: number; headHeightMm: number } | null>(
+    null,
+  );
+  const [view, setView] = useState<string | null>(null);
+  const [adjust, setAdjust] = useState<Adjustments>(NO_ADJUSTMENTS);
   const [rotation, setRotation] = useState(0);
-  const [pixels, setPixels] = useState<CropPixels | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
-  const [count, setCount] = useState<PhotoCount>(DEFAULT_COUNT);
-  const [size, setSize] = useState<PhotoSize>(DEFAULT_SIZE);
-  const capacity = sheetGrid(size).capacity;
-  const total = resolveCount(count, size);
-  const positions = photoPositions(count, size);
+  const [selected, setSelected] = useState<PhotoSizeId[]>(["3x4"]);
+  const [counts, setCounts] = useState<Record<PhotoSizeId, PhotoCount>>({
+    "3x4": DEFAULT_COUNT,
+    "4x6": DEFAULT_COUNT,
+    "5x7": DEFAULT_COUNT,
+  });
+  const [active, setActive] = useState<PhotoSizeId>("3x4");
+  const [crops, setCrops] = useState<Partial<Record<PhotoSizeId, SizeCrop>>>({});
+  const [previews, setPreviews] = useState<Partial<Record<PhotoSizeId, string>>>({});
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
 
+  const selectedSizes: PhotoSize[] = PHOTO_SIZES.filter((s) => selected.includes(s.id));
+  const selection: SizeSelection = selectedSizes.map((s) => ({
+    sizeId: s.id,
+    count: counts[s.id],
+  }));
+  const placements = (() => {
+    try {
+      return layoutSheet(paper, selection);
+    } catch {
+      return [];
+    }
+  })();
+  const activeSize = selectedSizes.find((s) => s.id === active) ?? selectedSizes[0]!;
+  const activeCrop = crops[activeSize.id] ?? { crop: { x: 0, y: 0 }, zoom: 1, pixels: null };
+
+  function pixelsFor(size: PhotoSize): CropPixels | null {
+    const manual = crops[size.id]?.pixels;
+    if (manual) return manual;
+    if (!naturalSize) return null;
+    return centeredCrop(
+      rotatedSize(naturalSize.width, naturalSize.height, rotation),
+      size.width / size.height,
+    );
+  }
+
+  function updateCrop(id: PhotoSizeId, patch: Partial<SizeCrop>) {
+    setCrops((prev) => ({
+      ...prev,
+      [id]: { crop: { x: 0, y: 0 }, zoom: 1, pixels: null, ...prev[id], ...patch },
+    }));
+    setDownloaded(false);
+  }
+
   useEffect(() => {
-    if (!image || !pixels) return;
-    let active = true;
+    if (!image) {
+      setView(null);
+      return;
+    }
+    if (!adjust.flip) {
+      setView(image);
+      return;
+    }
+    let isActive = true;
+    mirrorImage(image, flipAxis(rotation))
+      .then((result) => isActive && setView(result))
+      .catch(() => isActive && setError("Não foi possível espelhar a imagem."));
+    return () => {
+      isActive = false;
+    };
+  }, [image, adjust.flip, rotation]);
+
+  useEffect(() => {
+    if (!view || !naturalSize) return;
+    let isActive = true;
     const timer = setTimeout(() => {
-      cropPhoto(image, pixels, rotation, size)
-        .then((result) => {
-          if (active) setPreview(result);
+      Promise.all(
+        selectedSizes.map(async (size) => {
+          const pixels = pixelsFor(size);
+          return [
+            size.id,
+            pixels ? await cropPhoto(view, pixels, rotation, size, adjust) : null,
+          ] as const;
+        }),
+      )
+        .then((entries) => {
+          if (!isActive) return;
+          const next: Partial<Record<PhotoSizeId, string>> = {};
+          for (const [id, url] of entries) if (url) next[id] = url;
+          setPreviews(next);
         })
         .catch(() => {
-          if (active) setError("Não foi possível preparar o recorte. Tente trocar a imagem.");
+          if (isActive) setError("Não foi possível preparar o recorte. Tente trocar a imagem.");
         });
     }, 120);
     return () => {
-      active = false;
+      isActive = false;
       clearTimeout(timer);
     };
-  }, [image, pixels, rotation, size]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, naturalSize, rotation, selected, crops, adjust.brightness, adjust.contrast]);
+
+  const activePreview = previews[activeSize.id];
+  useEffect(() => {
+    if (!activePreview) {
+      setMeasured(null);
+      return;
+    }
+    let isActive = true;
+    measureFaceMm(activePreview, activeSize.width, activeSize.height)
+      .then((result) => isActive && setMeasured(result))
+      .catch(() => isActive && setMeasured(null));
+    return () => {
+      isActive = false;
+    };
+  }, [activePreview, activeSize.width, activeSize.height]);
+
+  function changePaper(id: PaperId) {
+    if (id === paperId) return;
+    setDownloaded(false);
+    if (id === "foto10x15") {
+      saved.current = { selected, counts };
+      setSelected(["3x4"]);
+      setActive("3x4");
+      setCounts((prev) => ({ ...prev, "3x4": DEFAULT_COUNT }));
+    } else if (saved.current) {
+      setSelected(saved.current.selected);
+      setCounts(saved.current.counts);
+      setActive(saved.current.selected[0]!);
+      saved.current = null;
+    }
+    setPaperId(id);
+  }
+
+  function toggleSize(id: PhotoSizeId) {
+    setDownloaded(false);
+    if (selected.includes(id)) {
+      if (selected.length === 1) return;
+      const rest = selected.filter((value) => value !== id);
+      setSelected(rest);
+      if (active === id) setActive(rest[0]!);
+    } else {
+      setSelected([...selected, id]);
+      setCounts((prev) => ({ ...prev, [id]: DEFAULT_COUNT }));
+    }
+  }
+
+  function changeCount(id: PhotoSizeId, count: PhotoCount) {
+    setCounts((prev) => ({ ...prev, [id]: count }));
+    setDownloaded(false);
+  }
 
   async function upload(file?: File) {
     if (!file) return;
@@ -118,14 +263,23 @@ function PhotoEditor() {
         reader.onerror = () => reject(new Error("Não foi possível ler o arquivo."));
         reader.readAsDataURL(file);
       });
-      await loadImage(source);
+      const loaded = await loadImage(source);
       if (sequence !== uploadSequence.current) return;
-      setPreview(null);
-      setPixels(null);
-      setCrop({ x: 0, y: 0 });
-      setZoom(1);
+      setPreviews({});
+      setCrops({});
       setRotation(0);
+      setAdjust(NO_ADJUSTMENTS);
+      setConfirmed({ noShadow: false, evenLight: false });
+      setMeasured(null);
+      setWarnings([]);
+      setNaturalSize({ width: loaded.naturalWidth, height: loaded.naturalHeight });
       setImage(source);
+      // Análise local; se o detector não carregar, segue sem avisos.
+      analyzeFace(source)
+        .then((analysis) => {
+          if (sequence === uploadSequence.current) setWarnings(evaluateQuality(analysis));
+        })
+        .catch(() => undefined);
     } catch (reason) {
       if (sequence === uploadSequence.current)
         setError(reason instanceof Error ? reason.message : "Não foi possível abrir essa imagem.");
@@ -135,13 +289,18 @@ function PhotoEditor() {
   }
 
   async function download() {
-    if (!image || !pixels || busy) return;
+    if (!view || !naturalSize || busy) return;
     setBusy(true);
     setError("");
     setDownloaded(false);
     try {
-      const photo = await cropPhoto(image, pixels, rotation, size);
-      await downloadPhotoPdf(photo, count, size);
+      const photos: Partial<Record<PhotoSizeId, string>> = {};
+      for (const size of selectedSizes) {
+        const pixels = pixelsFor(size);
+        if (!pixels) throw new Error("Sem recorte");
+        photos[size.id] = await cropPhoto(view, pixels, rotation, size, adjust);
+      }
+      await downloadPhotoPdf(photos, placements, paper, { cutLines });
       setDownloaded(true);
     } catch {
       setError("Não foi possível gerar o PDF. Tente novamente.");
@@ -153,12 +312,7 @@ function PhotoEditor() {
   return (
     <main className="app-shell">
       <header className="header">
-        <div className="brand">
-          <span className="brand-icon">
-            <Camera size={20} strokeWidth={1.8} />
-          </span>
-          foto<span className="text-primary">3×4</span>
-        </div>
+        <Logo />
         <span className="local-badge">
           <ShieldCheck size={14} /> 100% no seu navegador
         </span>
@@ -196,7 +350,7 @@ function PhotoEditor() {
                   Trocar imagem
                 </Button>
               ) : (
-                <span className="format-label">Formato 3 × 4 cm</span>
+                <span className="format-label">Formato {activeSize.label}</span>
               )}
             </div>
             <input
@@ -212,23 +366,43 @@ function PhotoEditor() {
             />
             {image ? (
               <>
+                {selectedSizes.length > 1 && (
+                  <div
+                    className="size-options mb-3"
+                    role="tablist"
+                    aria-label="Recorte por tamanho"
+                  >
+                    {selectedSizes.map((option) => (
+                      <Button
+                        key={option.id}
+                        role="tab"
+                        aria-selected={activeSize.id === option.id}
+                        variant={activeSize.id === option.id ? "quantityActive" : "quantity"}
+                        onClick={() => setActive(option.id)}
+                      >
+                        {option.label}
+                      </Button>
+                    ))}
+                  </div>
+                )}
                 <div className="crop-container">
                   <Cropper
-                    image={image}
-                    crop={crop}
-                    zoom={zoom}
+                    key={activeSize.id}
+                    image={view ?? image}
+                    style={{ mediaStyle: { filter: cssFilter(adjust) } }}
+                    crop={activeCrop.crop}
+                    zoom={activeCrop.zoom}
                     rotation={rotation}
-                    aspect={size.width / size.height}
+                    aspect={activeSize.width / activeSize.height}
                     minZoom={1}
                     maxZoom={3}
                     zoomSpeed={0.3}
-                    onCropChange={setCrop}
-                    onZoomChange={setZoom}
-                    onCropComplete={(_, croppedPixels) => setPixels(croppedPixels)}
-                    onInteractionStart={() => {
-                      setPreview(null);
-                      setDownloaded(false);
-                    }}
+                    onCropChange={(value) => updateCrop(activeSize.id, { crop: value })}
+                    onZoomChange={(value) => updateCrop(activeSize.id, { zoom: value })}
+                    onCropComplete={(_, croppedPixels) =>
+                      updateCrop(activeSize.id, { pixels: croppedPixels })
+                    }
+                    onInteractionStart={() => setDownloaded(false)}
                     showGrid
                   />
                 </div>
@@ -239,16 +413,13 @@ function PhotoEditor() {
                     min={1}
                     max={3}
                     step={0.01}
-                    value={[zoom]}
+                    value={[activeCrop.zoom]}
                     onValueChange={(values) => {
                       const value = values[0];
-                      if (value !== undefined) {
-                        setZoom(value);
-                        setDownloaded(false);
-                      }
+                      if (value !== undefined) updateCrop(activeSize.id, { zoom: value });
                     }}
                   />
-                  <span className="zoom-value">{Math.round(zoom * 100)}%</span>
+                  <span className="zoom-value">{Math.round(activeCrop.zoom * 100)}%</span>
                   <span className="control-divider" />
                   <Button
                     variant="outline"
@@ -256,7 +427,8 @@ function PhotoEditor() {
                     title="Girar imagem 90°"
                     aria-label="Girar imagem 90°"
                     onClick={() => {
-                      setPreview(null);
+                      setPreviews({});
+                      setCrops({});
                       setRotation((value) => (value + 90) % 360);
                       setDownloaded(false);
                     }}
@@ -264,13 +436,31 @@ function PhotoEditor() {
                     <RotateCw />
                   </Button>
                 </div>
-                {preview && (
-                  <div className="final-preview">
-                    <img src={preview} alt="Pré-visualização do recorte final 3x4" />
-                    <span>
-                      Recorte final · {size.width / 10} × {size.height / 10} cm
-                    </span>
-                  </div>
+                <AdjustControls
+                  value={adjust}
+                  onChange={(patch) => {
+                    if ("flip" in patch) {
+                      setCrops({});
+                      setPreviews({});
+                    }
+                    setAdjust((prev) => ({ ...prev, ...patch }));
+                    setDownloaded(false);
+                  }}
+                  onReset={() => {
+                    if (adjust.flip) {
+                      setCrops({});
+                      setPreviews({});
+                    }
+                    setAdjust(NO_ADJUSTMENTS);
+                    setDownloaded(false);
+                  }}
+                />
+                {previews[activeSize.id] && (
+                  <MeasureOverlay
+                    src={previews[activeSize.id]!}
+                    size={activeSize}
+                    measured={measured}
+                  />
                 )}
               </>
             ) : (
@@ -332,68 +522,50 @@ function PhotoEditor() {
             )}
             <div className="settings">
               <div className="settings-title">
-                <label id="size-label">Tamanho da foto</label>
+                <label>Papel</label>
               </div>
-              <div className="size-options" role="group" aria-labelledby="size-label">
-                {PHOTO_SIZES.map((option) => (
-                  <Button
-                    key={option.id}
-                    variant={size.id === option.id ? "quantityActive" : "quantity"}
-                    aria-pressed={size.id === option.id}
-                    onClick={() => {
-                      setSize(option);
-                      setPreview(null);
-                      setPixels(null);
-                      setCrop({ x: 0, y: 0 });
-                      setZoom(1);
-                      setDownloaded(false);
-                      if (count !== FILL_SHEET && count > sheetGrid(option).capacity)
-                        setCount(FILL_SHEET);
-                    }}
-                  >
-                    {option.label}
-                  </Button>
-                ))}
+              <PaperPicker value={paperId} onChange={changePaper} />
+              <div className="settings-title settings-gap">
+                <label id="size-label">Tamanhos da foto</label>
               </div>
+              <SizePicker
+                selected={selected}
+                onToggle={toggleSize}
+                {...(paperId === "foto10x15" ? { only: "3x4" as const } : {})}
+              />
               <div className="settings-title settings-gap">
                 <label id="quantity-label">Quantidade de fotos</label>
-                <span>na folha A4</span>
+                <span>na folha {paper.label}</span>
               </div>
-              <div className="count-options" role="group" aria-labelledby="quantity-label">
-                {PHOTO_COUNTS.map((value) => (
-                  <Button
-                    key={value}
-                    variant={count === value ? "quantityActive" : "quantity"}
-                    aria-pressed={count === value}
-                    disabled={value > capacity}
-                    onClick={() => {
-                      setCount(value);
-                      setDownloaded(false);
-                    }}
-                  >
-                    {value}
-                  </Button>
-                ))}
-                <Button
-                  className="fill-option"
-                  variant={count === FILL_SHEET ? "quantityActive" : "quantity"}
-                  aria-pressed={count === FILL_SHEET}
-                  onClick={() => {
-                    setCount(FILL_SHEET);
+              {selectedSizes.map((option) => (
+                <QuantityPicker
+                  key={option.id}
+                  size={option}
+                  count={counts[option.id]}
+                  capacity={remainingCapacity(paper, selection, option.id)}
+                  showTitle={selectedSizes.length > 1}
+                  onChange={(value) => changeCount(option.id, value)}
+                />
+              ))}
+              <label className="mt-4 flex cursor-pointer items-center gap-2 text-sm">
+                <Checkbox
+                  checked={cutLines}
+                  onCheckedChange={(value) => {
+                    setCutLines(value === true);
                     setDownloaded(false);
                   }}
-                >
-                  Preencher folha
-                </Button>
-              </div>
+                  aria-label="Linhas de corte"
+                />
+                Linhas de corte ao redor de cada foto
+              </label>
               <div className="specs">
                 <span>
                   <Ruler size={13} />
-                  {size.width / 10} × {size.height / 10} cm por foto
+                  {selectedSizes.map((option) => option.label).join(" + ")} por foto
                 </span>
                 <span>
                   <FileText size={13} />
-                  Papel A4
+                  Papel {paper.label}
                 </span>
                 <span>
                   <Check size={13} />
@@ -408,41 +580,28 @@ function PhotoEditor() {
                 <FileText size={16} />
                 Prévia da impressão
               </h2>
-              <span className="format-label">A4</span>
+              <span className="format-label">{paper.label}</span>
             </div>
-            <div className="paper-stage">
-              <div className="paper" aria-label={`Folha A4 com ${total} fotos`}>
-                <div className="paper-layout">
-                  {positions.map((position, i) => (
-                    <div
-                      className={`paper-photo ${preview ? "filled" : ""}`}
-                      key={i}
-                      style={{
-                        left: `${(position.x / PRINT.paperWidth) * 100}%`,
-                        top: `${(position.y / PRINT.paperHeight) * 100}%`,
-                        width: `${(position.width / PRINT.paperWidth) * 100}%`,
-                        height: `${(position.height / PRINT.paperHeight) * 100}%`,
-                      }}
-                    >
-                      {preview ? (
-                        <img src={preview} alt={`Foto ${i + 1}`} />
-                      ) : (
-                        <FileImage strokeWidth={1} />
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <span className="paper-caption">
-                {total} {total === 1 ? "foto" : "fotos"} · 210 × 297 mm
-              </span>
-            </div>
+            <SheetPreview
+              paper={paper}
+              placements={placements}
+              previews={previews}
+              cutLines={cutLines}
+            />
             <div className="download-area">
+              <ConfirmChecklist value={confirmed} onChange={setConfirmed} />
               <Button
                 variant="download"
                 size="lg"
                 onClick={() => void download()}
-                disabled={!image || !pixels || busy || loading}
+                disabled={
+                  !image ||
+                  !naturalSize ||
+                  busy ||
+                  loading ||
+                  !confirmed.noShadow ||
+                  !confirmed.evenLight
+                }
               >
                 {busy ? <LoaderCircle className="animate-spin" /> : <Download />}
                 {busy ? "Preparando seu PDF…" : "Baixar PDF para impressão"}
@@ -464,6 +623,14 @@ function PhotoEditor() {
         <ShieldCheck size={13} />
         Sem cadastro. Sem envio de imagens. Só sua foto, do seu jeito.
       </div>
+      <QualityDialog
+        warnings={warnings}
+        onReplace={() => {
+          setWarnings([]);
+          inputRef.current?.click();
+        }}
+        onContinue={() => setWarnings([])}
+      />
     </main>
   );
 }
