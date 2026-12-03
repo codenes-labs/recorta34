@@ -10,15 +10,23 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+coverage
 .output
 .vinxi
 .tanstack/**
 .nitro
 *.local
 
+# Env
+.env
+.envcopy
+.docker/.env
+.docker/.envcopy
+
 # Wrangler / Cloudflare
 .wrangler/
 .dev.vars
+wrangler-secrets.json
 
 # Editor directories and files
 .vscode/*
@@ -30,3 +38,10 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# MediaPipe wasm (copiado de node_modules por scripts/copy-mediapipe.mjs)
+public/mediapipe/wasm
+
+# Core dumps
+core
+core.*

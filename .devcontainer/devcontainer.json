@@ -1,0 +1,35 @@
+{
+  "name": "Recorta34",
+  "dockerComposeFile": [
+    "${localWorkspaceFolder}/.docker/docker-compose.dev.yaml"
+  ],
+  "service": "app",
+  "workspaceFolder": "/app",
+  "remoteUser": "node",
+  "overrideCommand": true,
+  "postCreateCommand": "bash .devcontainer/install-deps.sh && bash .devcontainer/ensure-git-https-remote.sh",
+  "postStartCommand": "bash .devcontainer/start-dev-server.sh",
+  "postAttachCommand": "bash .devcontainer/start-dev-server.sh && bash .devcontainer/ensure-git-https-remote.sh",
+  "forwardPorts": [5180, 8790],
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "bradlc.vscode-tailwindcss",
+        "ms-azuretools.vscode-docker",
+        "GitHub.vscode-pull-request-github",
+        "johnpapa.vscode-peacock"
+      ],
+      "settings": {
+        "editor.defaultFormatter": "esbenp.prettier-vscode",
+        "editor.formatOnSave": true,
+        "peacock.color": "#0d9488",
+        "peacock.affectTitleBar": true,
+        "peacock.affectStatusBar": true,
+        "peacock.affectActivityBar": true,
+        "peacock.affectEditorGroupBorder": true
+      }
+    }
+  }
+}

@@ -1,0 +1,16 @@
+node_modules
+dist
+.output
+.wrangler
+coverage
+.git
+.github
+.claude
+.cursor
+.devcontainer
+.docker/.env
+.env
+.dev.vars
+*.md
+!README.md
+public/mediapipe/wasm

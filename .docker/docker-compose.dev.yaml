@@ -1,0 +1,19 @@
+name: recorta34-dev
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    user: node
+    ports:
+      - "${PORT_EXTERNAL:-5180}:${PORT_INTERNAL:-5180}"
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - ..:/app
+      - node_modules:/app/node_modules
+
+volumes:
+  node_modules:
