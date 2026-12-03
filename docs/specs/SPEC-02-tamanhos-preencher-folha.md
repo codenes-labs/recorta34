@@ -1,6 +1,6 @@
 # SPEC-02 Tamanhos de foto e "Preencher folha"
 
-Status: concluída.
+Status: concluída. O seletor de tamanho único foi substituído pela seleção múltipla da SPEC-04.
 
 ## Regras
 

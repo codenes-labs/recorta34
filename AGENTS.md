@@ -16,7 +16,7 @@ Comandos: `make help` lista tudo; `make ci` roda lint, testes com coverage e bui
 
 ## Regras da aplicação
 
-- Processamento da foto e geração do PDF ficam em helpers chamados pelo navegador; a imagem enviada nunca sai do aparelho.
+- Processamento da foto e geração do PDF ficam em helpers chamados pelo navegador; a imagem enviada nunca sai do aparelho (única exceção futura: retoque com IA da SPEC-08, só com consentimento explícito).
 - react-easy-crop para o recorte com aspecto fixo e jsPDF em milímetros para exportar; bibliotecas consolidadas cuidam de gestos de toque e de dimensões físicas de impressão.
 - Constantes de layout de impressão e helpers de recorte/exportação ficam em módulo seguro para o navegador, sem acesso a DOM em nível de módulo; isso mantém o SSR funcionando e as regras de layout testáveis.
 - `src/routeTree.gen.ts` é gerado pelo TanStack Router: não editar à mão.

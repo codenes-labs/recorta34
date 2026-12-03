@@ -20,5 +20,6 @@ Toda vez que mexer em upload, recorte, canvas, exportação de PDF ou constantes
 
 ## Regras
 
-- Foto e PDF nunca saem do aparelho.
+- Foto e PDF nunca saem do aparelho, exceto o retoque com IA (SPEC-08), que exige consentimento explícito e só existe depois de implementado.
+- Modelos de análise (ex.: MediaPipe) vêm do mesmo domínio, nunca de CDN externo.
 - Se algum item falhar, a tarefa não está pronta.
