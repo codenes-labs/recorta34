@@ -117,7 +117,6 @@ function PhotoEditor() {
   const [downloaded, setDownloaded] = useState(false);
   const [donateOpen, setDonateOpen] = useState(false);
   const donateEnabled = isDonateEnabled(DONATE);
-  const donateCardVisible = downloaded && donateEnabled;
 
   const selectedSizes: PhotoSize[] = PHOTO_SIZES.filter((s) => selected.includes(s.id));
   const selection: SizeSelection = selectedSizes.map((s) => ({
@@ -680,7 +679,7 @@ function PhotoEditor() {
                       PDF pronto! Seu download foi iniciado.
                     </p>
                   )}
-                  {donateCardVisible && (
+                  {downloaded && donateEnabled && (
                     <div className="mt-3 grid gap-2 rounded-md bg-accent p-3 text-sm" role="note">
                       <p>Gostou? O Recorta34 é grátis. Se te ajudou, apoie com um Pix.</p>
                       <div className="flex gap-2">
@@ -765,11 +764,6 @@ function PhotoEditor() {
             {DONATE.creditName}
           </a>
         </span>
-        {donateEnabled && showDownload && !donateCardVisible && (
-          <button type="button" className="underline" onClick={() => setDonateOpen(true)}>
-            Apoiar com Pix
-          </button>
-        )}
       </div>
       {donateEnabled && (
         <DonateDialog open={donateOpen} onOpenChange={setDonateOpen} config={DONATE} />
