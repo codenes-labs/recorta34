@@ -10,7 +10,7 @@ import { nitro } from "nitro/vite";
 export default defineConfig(({ command }) => ({
   server: {
     host: "0.0.0.0",
-    port: Number(process.env["PORT_INTERNAL"] ?? 5173),
+    port: Number(process.env["PORT_INTERNAL"] ?? 5180),
     strictPort: true,
   },
   resolve: {

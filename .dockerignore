@@ -13,3 +13,4 @@ coverage
 .dev.vars
 *.md
 !README.md
+public/mediapipe/wasm

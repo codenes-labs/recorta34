@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-port="${PORT_INTERNAL:-5173}"
+bash "$(dirname "$0")/install-deps.sh"
+
+port="${PORT_INTERNAL:-5180}"
 base="http://127.0.0.1:${port}"
 log=/tmp/vite.log
 

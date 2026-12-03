@@ -7,10 +7,10 @@
   "workspaceFolder": "/app",
   "remoteUser": "node",
   "overrideCommand": true,
-  "postCreateCommand": "npm ci && bash .devcontainer/ensure-git-https-remote.sh",
+  "postCreateCommand": "bash .devcontainer/install-deps.sh && bash .devcontainer/ensure-git-https-remote.sh",
   "postStartCommand": "bash .devcontainer/start-dev-server.sh",
   "postAttachCommand": "bash .devcontainer/start-dev-server.sh && bash .devcontainer/ensure-git-https-remote.sh",
-  "forwardPorts": [5173, 8787],
+  "forwardPorts": [5180, 8790],
   "customizations": {
     "vscode": {
       "extensions": [

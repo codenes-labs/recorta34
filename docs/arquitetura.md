@@ -22,6 +22,6 @@ Nenhum dado da foto passa pelo servidor.
 
 | Ambiente                      | Comando            | Porta |
 | ----------------------------- | ------------------ | ----- |
-| Vite (host ou Dev Container)  | `make dev`         | 5173  |
-| Compose dev (hot reload)      | `make docker-dev`  | 5173  |
-| Prod local (workerd/Wrangler) | `make docker-prod` | 8787  |
+| Vite (host ou Dev Container)  | `make dev`         | 5180  |
+| Compose dev (hot reload)      | `make docker-dev`  | 5180  |
+| Prod local (workerd/Wrangler) | `make docker-prod` | 8790  |

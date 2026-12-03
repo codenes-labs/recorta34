@@ -1,8 +1,8 @@
 # Atalhos na raiz do repo. Uso: make help
 .DEFAULT_GOAL := help
 
-BASE_URL ?= http://localhost:5173
-BASE_URL_PROD_LOCAL ?= http://localhost:8787
+BASE_URL ?= http://localhost:5180
+BASE_URL_PROD_LOCAL ?= http://localhost:8790
 
 COMPOSE_DEV := docker compose $(if $(wildcard .docker/.env),--env-file .docker/.env,) -f .docker/docker-compose.dev.yaml
 COMPOSE_PROD := docker compose -f compose.prod.yaml
@@ -16,7 +16,7 @@ help: ## Lista alvos disponíveis
 install: ## npm install
 	npm install
 
-dev: ## Vite (porta 5173)
+dev: ## Vite (porta 5180)
 	npm run dev
 
 test: ## Vitest (rápido, sem coverage)
@@ -37,7 +37,7 @@ format: ## prettier --write
 build: ## vite build (nitro → .output para Cloudflare)
 	npm run build
 
-preview: ## build + wrangler dev local (porta 8787)
+preview: ## build + wrangler dev local (porta 8790)
 	npm run preview
 
 deploy: ## build + wrangler deploy (normalmente feito pelo GitHub Actions)
@@ -46,16 +46,16 @@ deploy: ## build + wrangler deploy (normalmente feito pelo GitHub Actions)
 health: ## curl da página (BASE_URL)
 	curl -sS -o /dev/null -w "%{http_code}\n" "$(BASE_URL)/"
 
-health-prod: ## curl da página em 8787
+health-prod: ## curl da página em 8790
 	curl -sS -o /dev/null -w "%{http_code}\n" "$(BASE_URL_PROD_LOCAL)/"
 
 env-example: ## Cria .docker/.env a partir do exemplo se ainda não existir
 	cp -n .docker/.env.example .docker/.env && echo "Criado .docker/.env." || echo ".docker/.env já existe."
 
-docker-dev: ## Compose dev (Vite 5173, hot reload)
+docker-dev: ## Compose dev (Vite 5180, hot reload)
 	$(COMPOSE_DEV) up --build
 
-docker-prod: ## Compose prod local (Wrangler 8787)
+docker-prod: ## Compose prod local (Wrangler 8790)
 	$(COMPOSE_PROD) up --build
 
 docker-dev-down: ## Para containers dev

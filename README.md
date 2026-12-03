@@ -12,7 +12,7 @@ Detalhes em [docs/arquitetura.md](docs/arquitetura.md). Regras de desenvolviment
 
 ### Dev Container (recomendado)
 
-Abra a pasta no VS Code/Cursor e escolha **Dev Containers: Reopen in Container**. O container instala as dependências e sobe o Vite em http://localhost:5173.
+Abra a pasta no VS Code/Cursor e escolha **Dev Containers: Reopen in Container**. O container instala as dependências e sobe o Vite em http://localhost:5180.
 
 ### Docker Compose
 
@@ -44,7 +44,7 @@ Roda lint, testes com coverage e build — a mesma sequência do GitHub Actions.
 make docker-prod
 ```
 
-Sobe o mesmo bundle do deploy no Wrangler/workerd em http://localhost:8787. Sem Docker: `make preview`.
+Sobe o mesmo bundle do deploy no Wrangler/workerd em http://localhost:8790. Sem Docker: `make preview`.
 
 ## Deploy
 
