@@ -20,6 +20,8 @@ Marcos do produto Recorta34.
 
 ### Alterado
 
+- Link de apoio removido do rodapé: o convite só aparece depois do download do PDF (SPEC-09).
+- Apoio por Pix com valores sugeridos (R$ 5, 10, 20), outro valor e qualquer valor; o aviso não cita mais o banco (SPEC-09).
 - Cartão de apoio sem "Agora não" e botão "Nova foto" no passo Baixar para recomeçar (SPEC-09, SPEC-11).
 - Ajustes de UX: uma só ação de trocar imagem, "Voltar" oculto no primeiro passo, rótulos Brilho/Contraste, dica de arrastar no recorte, legendas da moldura maiores, título compacto a partir do passo Folha e nota da marca d'água mais curta (SPEC-11).
 - Passo Baixar: a prévia com marca d'água fica ao lado e amplia no próprio lugar com um clique (sem diálogo nem botão "Ver prévia ampliada"); download do PDF por link no corpo da página (SPEC-11, SPEC-12).

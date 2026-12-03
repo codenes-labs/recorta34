@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPixPayload, crc16, DONATE, isDonateEnabled } from "./donate";
+import { buildPixPayload, crc16, DONATE, isDonateEnabled, parseAmount } from "./donate";
 
 describe("crc16", () => {
   it("bate com o vetor padrão CCITT-FALSE", () => {
@@ -51,5 +51,31 @@ describe("configuração", () => {
       city: DONATE.city,
     });
     expect(text.slice(-4)).toBe(crc16(text.slice(0, -4)));
+  });
+});
+
+describe("valor da doação", () => {
+  const key = "de504c61-78fa-4f20-824b-ddf541131f01";
+
+  it("inclui o valor no Pix com duas casas e CRC correto", () => {
+    const text = buildPixPayload({ key, name: "Fulano", city: "Fortaleza", amount: 10 });
+    expect(text).toContain("540510.00");
+    expect(text.slice(-4)).toBe(crc16(text.slice(0, -4)));
+  });
+
+  it("sem valor, o campo de valor não existe (a pessoa escolhe no banco)", () => {
+    const text = buildPixPayload({ key, name: "Fulano", city: "Fortaleza" });
+    expect(text).not.toContain("5405");
+  });
+
+  it("aceita vírgula ou ponto e arredonda para centavos", () => {
+    expect(parseAmount("5")).toBe(5);
+    expect(parseAmount("5,5")).toBe(5.5);
+    expect(parseAmount(" 12.346 ")).toBe(12.35);
+  });
+
+  it("rejeita vazio, texto, zero, negativo e valores absurdos", () => {
+    for (const text of ["", "abc", "0", "-3", "0,5", "100000"])
+      expect(parseAmount(text)).toBeNull();
   });
 });

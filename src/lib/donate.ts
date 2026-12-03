@@ -10,8 +10,6 @@ export type DonateConfig = {
   receiverName: string;
   /** Cidade do titular (até 15 caracteres, sem acento). */
   city: string;
-  /** Banco/instituição que aparece na confirmação do Pix, só para avisar a pessoa. */
-  bankName: string;
   /** Crédito do produto. */
   creditName: string;
   creditUrl: string;
@@ -22,7 +20,6 @@ export const DONATE: DonateConfig = {
   pixKey: "de504c61-78fa-4f20-824b-ddf541131f01",
   receiverName: "Wesley Nunes Lima",
   city: "Limoeiro Norte",
-  bankName: "InfinitePay",
   creditName: "Codenes",
   creditUrl: "https://codenes.com.br",
 };
@@ -57,8 +54,26 @@ function plain(text: string, max: number): string {
     .trim();
 }
 
-/** Pix copia e cola estático, sem valor (a pessoa escolhe quanto doar). */
-export function buildPixPayload(input: { key: string; name: string; city: string }): string {
+export const AMOUNT_MIN = 1;
+export const AMOUNT_MAX = 10_000;
+/** Valores sugeridos no diálogo de apoio, em reais. */
+export const AMOUNT_PRESETS = [5, 10, 20] as const;
+
+/** Lê um valor digitado ("5", "5,50", "5.5"); devolve null se inválido ou fora de 1 a 10.000. */
+export function parseAmount(text: string): number | null {
+  const value = Number(text.trim().replace(",", "."));
+  if (!Number.isFinite(value)) return null;
+  const cents = Math.round(value * 100) / 100;
+  return cents >= AMOUNT_MIN && cents <= AMOUNT_MAX ? cents : null;
+}
+
+/** Pix copia e cola estático. Sem `amount`, a pessoa escolhe quanto doar no banco. */
+export function buildPixPayload(input: {
+  key: string;
+  name: string;
+  city: string;
+  amount?: number;
+}): string {
   const account = field("00", "br.gov.bcb.pix") + field("01", input.key.trim());
   const body =
     field("00", "01") +
@@ -66,6 +81,7 @@ export function buildPixPayload(input: { key: string; name: string; city: string
     field("26", account) +
     field("52", "0000") +
     field("53", "986") +
+    (input.amount ? field("54", input.amount.toFixed(2)) : "") +
     field("58", "BR") +
     field("59", plain(input.name, 25)) +
     field("60", plain(input.city || "Brasil", 15)) +
