@@ -1,5 +1,5 @@
-# Sprint 04 — Pagamento por Pix (rascunho)
+# Sprint 04 — Apoio por Pix (rascunho)
 
-- [ ] Integração com provedor Pix e webhook
-- [ ] Liberação do arquivo limpo após pagamento
-- [ ] Preço final a partir do custo real
+- [ ] Definir a chave Pix e gerar o QR Code estático
+- [ ] Bloco "Apoie o projeto" no rodapé (copiar chave + QR)
+- [ ] Mensagem dispensável depois do download do PDF

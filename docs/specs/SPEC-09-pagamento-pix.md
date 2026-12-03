@@ -1,16 +1,24 @@
-# SPEC-09 Pagamento por Pix
+# SPEC-09 Apoio por Pix (doação)
 
-Status: rascunho (não implementar nesta fase).
+Status: implementado; chave Pix (aleatória, InfinitePay) configurada em `src/lib/donate.ts`. Cidade: Limoeiro Norte (o campo aceita até 15 caracteres, sem acento). Crédito: "Feito com ♥ por Codenes", com link para https://codenes.com.br (o site mostra quem fez).
+
+Substitui a ideia de cobrar por operação. O produto continua gratuito e a pessoa apoia se quiser.
 
 ## Regras
 
-- Gratuito: recorte, folha A4 e PDF, com anúncio discreto (SPEC-10).
-- Pago por operação: retoque com IA sem marca d'água, entre R$ 4,90 e R$ 6,90, via Pix. Referências: concorrentes a R$ 9,99 e R$ 16,12.
-- Pix de apoio opcional (doação).
-- Fluxo: prévia grátis com marca d'água → pagamento por Pix (ex.: Asaas) → confirmação por webhook → liberação do arquivo limpo.
-- Antes de fixar o preço, calcular o custo real por foto somando as chamadas de API (SPEC-08).
-- Segredos do provedor de pagamento só no Worker.
+- Rodapé com "Apoie o projeto": Pix copia e cola (botão "Copiar chave") e QR Code. Sem valor fixo e sem cadastro.
+- Depois do download do PDF, um cartão discreto, só com o botão "Apoiar com Pix" (sem "Agora não"): "Gostou? Apoie o projeto com um Pix", que leva ao mesmo bloco do rodapé.
+- Nenhum recurso fica bloqueado por pagamento. Sem backend, sem webhook e sem dados de pagantes.
+- QR e chave são estáticos (gerados uma vez e guardados em `public/` ou em constante), sem chamada a serviço externo em tempo de execução.
+- O anúncio (SPEC-10) e a doação não competem pelo mesmo espaço: anúncio fora do fluxo principal, doação no rodapé e pós-PDF.
+
+Para não repetir o convite, o link "Apoiar com Pix" do rodapé só aparece no passo 4 (Baixar), e fica oculto depois do download, quando o cartão pós-download aparece. Nos passos 1 a 3 o rodapé mostra só o crédito.
+
+## Como ligar
+
+Preencher `DONATE` em `src/lib/donate.ts`: `pixKey` (chave aleatória), `receiverName` (nome do titular como o banco mostra), `city` e `creditUrl` (site da Codenes). Com `pixKey` ou `receiverName` vazios, nenhum bloco de apoio aparece; o crédito "Feito com ♥ por Codenes" (link para o site) aparece sempre no rodapé. O QR e o copia e cola são gerados no navegador (BR Code estático, sem valor, CRC16 testado em `src/lib/donate.test.ts`). O diálogo avisa o nome e o banco que a pessoa verá ao pagar (InfinitePay).
 
 ## Pontos em aberto
 
-Provedor (Asaas), preço final, expiração do pagamento e do arquivo, reembolso.
+- Preencher a chave Pix e o nome do titular (a conta é InfinitePay, no CPF do autor; considerar conta PJ).
+- Como cobrir o custo do retoque com IA (SPEC-08) sem cobrar por foto: cota diária gratuita por pessoa, ou deixar a IA para depois de conhecer o custo real.

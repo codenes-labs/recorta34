@@ -9,7 +9,7 @@ Substitui o seletor de tamanho único da SPEC-02. A pessoa marca um ou mais tama
 - Tamanhos em caixas de marcar. 3x4 vem marcado. Ao menos um tamanho fica sempre marcado (a última caixa não desmarca).
 - Cada tamanho marcado tem sua quantidade: 1, 2, 4, 6, 8, 12, 15, 20 ou "Preencher folha". O padrão de cada tamanho é "Preencher folha".
 - Papel A4 (210 × 297 mm), margem de 10 mm, espaçamento de 2 mm, sem sobreposição.
-- Encaixe agrupado por tamanho: cada tamanho forma uma faixa de linhas; as faixas ficam empilhadas na ordem 3x4, 4x6, 5x7. Cada faixa é centralizada na horizontal e a pilha é centralizada na vertical.
+- Encaixe agrupado por tamanho: cada tamanho forma uma faixa de linhas; as faixas ficam empilhadas na ordem 3x4, 4x6, 5x7. Cada faixa é centralizada na horizontal. A impressão começa sempre no topo da folha (margem superior de 10 mm), nunca no meio: sobra de espaço fica embaixo.
 - Contagens fixas são alocadas primeiro. Tamanhos em "Preencher folha" dividem a altura restante em linhas inteiras, em rodízio, começando pelo primeiro tamanho em "Preencher folha".
 - Um único tamanho em "Preencher folha" mantém a SPEC-02: 36 fotos 3x4, 16 fotos 4x6, 9 fotos 5x7.
 - Quantidades que não cabem na altura restante ficam desabilitadas.

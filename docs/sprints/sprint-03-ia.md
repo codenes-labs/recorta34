@@ -2,5 +2,5 @@
 
 - [ ] Escolher provedor e medir custo por foto
 - [ ] Rota no Worker com o pipeline e secrets
-- [ ] Prévia com marca d'água e limite por pessoa
+- [ ] Cota diária gratuita por pessoa (sem marca d'água)
 - [ ] Consentimento explícito e política de privacidade

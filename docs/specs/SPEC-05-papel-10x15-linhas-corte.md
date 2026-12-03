@@ -10,6 +10,8 @@ Status: implementada (verificação visual no navegador pendente).
 - Opção "Linhas de corte" (desligada por padrão): linhas finas (0,1 mm, cinza) ao redor de cada foto no PDF e na prévia.
 - O aviso de escala 100% continua visível.
 
+- Também no 10x15 a impressão começa no topo (margem de 5 mm).
+
 ## Aceite
 
 - 10x15 gera um PDF de 100 × 150 mm com 8 fotos 3x4 dentro das margens.

@@ -39,14 +39,18 @@ NÃO altere os traços do rosto, olhos, boca, cabelo, cor de pele ou expressão.
 O resultado deve parecer a mesma pessoa, apenas fotografada em estúdio.
 ```
 
+## Onde fica na interface
+
+No passo "Foto" (SPEC-11), junto à análise de qualidade: se a análise encontrar luz desigual ou outro problema, o botão "Melhorar com IA" oferece o retoque. O resultado substitui a foto antes dos passos de folha e recorte. Até a implementação, o botão aparece desabilitado com a marca "em breve".
+
 ## Integração
 
 - Chaves da API em secrets do Worker; nunca no front nem no repositório.
 - Rota no Worker recebe a imagem, executa as etapas e devolve o resultado.
-- Front mostra a prévia com marca d'água aplicada em canvas.
+- Sem cobrança por foto (SPEC-09): o resultado é entregue sem marca d'água, dentro de uma cota gratuita.
 - Limite de prévias grátis por pessoa (IP ou sessão), pois cada chamada tem custo.
 - Não guardar fotos além do necessário.
 
 ## Pontos em aberto
 
-Provedor e custo por foto; limite de prévias; política de retenção.
+Provedor e custo por foto; limite de prévias; política de retenção. Como o produto não cobra por foto (SPEC-09), definir uma cota diária gratuita por pessoa para controlar o custo.

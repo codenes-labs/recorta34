@@ -17,3 +17,5 @@ Trocar o tamanho atualiza o recorte e a prévia; o PDF tem a quantidade escolhid
 ## Testes
 
 `src/lib/photo-print.test.ts`.
+
+Nota (SPEC-04): a grade é centralizada só na horizontal; na vertical começa no topo, na margem.
