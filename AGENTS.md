@@ -1,35 +1,22 @@
-<!-- LOVABLE:BEGIN -->
-> [!IMPORTANT]
-> This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
-> published git history — force pushing, or rebasing/amending/squashing commits
-> that are already pushed — as it rewrites history on Lovable's side and the
-> user will likely lose their project history.
->
-> Commits you push to the connected branch sync back to Lovable and show up in
-> the editor, so keep the branch in a working state.
+# Recorta34
 
-## What Lovable manages
+Editor de foto 3x4 (e 4x6, 5x7) no navegador: a pessoa envia a foto, ajusta o recorte e baixa um PDF A4 em tamanho real para imprimir. Página única, sem login e sem backend de dados.
 
-Rules outside this block are the project's own. Change the pieces below in
-Lovable, not by hand. With the [Lovable MCP](https://mcp.lovable.dev)
-connected, `send_message` asks Lovable to do it; otherwise ask the user to
-use the editor.
+Leia `docs/principios.md` antes de qualquer tarefa. Estado atual em `docs/estado-atual.md`.
 
-- **Database.** Do not add or edit `supabase/migrations/` or `drizzle/`.
-  Ask Lovable to change the schema.
-- **Generated files.** Do not edit a file whose header says it is automatically
-  generated.
-- **AI gateway.** Keep model calls on Lovable's gateway, and keep
-  `LOVABLE_API_KEY` out of browser code.
-- **Connectors.** Lovable provides native connectors. `list_connectors` shows
-  which are enabled; `add_connector` only returns the dashboard link. When a
-  connector is enabled, calls go through the connector gateway and need
-  `LOVABLE_API_KEY`. When Lovable does not provide one, users can bring their
-  own key and store it in Secrets.
-- **Secrets.** Lovable manages them. Do not put secret values in the repo.
-<!-- LOVABLE:END -->
+Specs em `docs/specs`. Sprints em `docs/sprints`. Arquitetura em `docs/arquitetura.md`.
 
-## Application rules
-- Keep photo processing and PDF generation in browser-invoked helpers; this ensures uploaded images never leave the device.
-- Use react-easy-crop for fixed-aspect editing and jsPDF with millimeter units for export; established libraries handle touch gestures and physical print dimensions.
-- Keep print layout constants and crop/export helpers in a browser-safe module with no module-level DOM access; this preserves SSR compatibility and makes physical layout rules testable.
+Skills em `.claude/skills` (o mesmo conteúdo aparece em `.cursor/skills`, que é um link): escrever spec, revisar spec, implementar spec (teste antes do código e da refatoração), planejar sprint e testar privacidade local.
+
+Não inventar regra. Não alterar o design sem pedido. Não commit nem push sem pedido. Dúvida: perguntar.
+
+Cada mudança de comportamento, UI ou fluxo atualiza a spec correspondente em `docs/specs` no mesmo trabalho, além de `docs/estado-atual.md` e `docs/CHANGELOG.md`.
+
+Comandos: `make help` lista tudo; `make ci` roda lint, testes com coverage e build (o mesmo do GitHub Actions). Push em `master` faz deploy automático no Cloudflare.
+
+## Regras da aplicação
+
+- Processamento da foto e geração do PDF ficam em helpers chamados pelo navegador; a imagem enviada nunca sai do aparelho.
+- react-easy-crop para o recorte com aspecto fixo e jsPDF em milímetros para exportar; bibliotecas consolidadas cuidam de gestos de toque e de dimensões físicas de impressão.
+- Constantes de layout de impressão e helpers de recorte/exportação ficam em módulo seguro para o navegador, sem acesso a DOM em nível de módulo; isso mantém o SSR funcionando e as regras de layout testáveis.
+- `src/routeTree.gen.ts` é gerado pelo TanStack Router: não editar à mão.
